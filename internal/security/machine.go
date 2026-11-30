@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"crypto/rsa"
 	"encoding/json"
+	"fmt"
 	"io"
 	"strings"
 	"time"
 
+	kitsecurity "github.com/Group-project-bridgeon/erp-go-kit/security"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -110,11 +112,16 @@ type MachineVerifier struct {
 }
 
 func LoadMachine(path, issuer string) (*MachineVerifier, error) {
-	v, err := Load(path, issuer, MachineAudience)
+	key, err := kitsecurity.LoadRSAPublicKey(path)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("load machine JWT public key: %w", err)
 	}
-	return &MachineVerifier{v.key, v.issuer}, nil
+	// NewVerifier applies the same issuer and key checks as user tokens; the
+	// machine verifier itself stays Catalog-specific (out of erp-go-kit scope).
+	if _, err := kitsecurity.NewVerifier(kitsecurity.VerifierConfig{PublicKey: key, Issuer: issuer, Audience: MachineAudience}); err != nil {
+		return nil, fmt.Errorf("configure machine JWT verifier: %w", err)
+	}
+	return &MachineVerifier{key, issuer}, nil
 }
 func (v *MachineVerifier) Verify(raw string) (*MachineClaims, error) {
 	if v == nil || v.key == nil || len(raw) > 8192 {

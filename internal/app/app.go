@@ -266,7 +266,7 @@ func Run(log zerolog.Logger) error {
 		}
 		referenceTransport = append(referenceTransport, router.StockReferenceTransport{Verifier: machine, Resolver: refs})
 	}
-	httpHandler := router.New(
+	httpHandler, err := router.New(
 		db,
 		log,
 		cfg.HTTP.MaxRequestBodyBytes,
@@ -274,6 +274,9 @@ func Run(log zerolog.Logger) error {
 		verifier,
 		referenceTransport...,
 	)
+	if err != nil {
+		return fmt.Errorf("create router: %w", err)
+	}
 
 	router.RegisterCategoryRoutes(
 		httpHandler,

@@ -2,8 +2,11 @@ package router
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/Group-project-bridgeon/erp-go-kit/security/ginauth"
 
 	"github.com/Group-project-bridgeon/Catalog-Service/internal/handler"
 	"github.com/Group-project-bridgeon/Catalog-Service/internal/middleware"
@@ -31,7 +34,18 @@ func New(
 	slowRequestThreshold time.Duration,
 	verifier *security.Verifier,
 	stock ...StockReferenceTransport,
-) *gin.Engine {
+) (*gin.Engine, error) {
+	// Shared erp-go-kit middleware: deny-by-default PermissionMatrix keyed by
+	// gin route template; only the two GET probes are public.
+	human, err := ginauth.New(ginauth.Config{
+		Verifier:     verifier,
+		Policy:       PermissionMatrix(),
+		PublicRoutes: []string{"GET /health", "GET /ready"},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("configure user-token middleware: %w", err)
+	}
+
 	r := gin.New()
 
 	r.Use(
@@ -41,7 +55,6 @@ func New(
 		),
 	)
 	r.Use(middleware.Recovery(log))
-	human := security.Protect(verifier, PermissionMatrix())
 	r.Use(func(c *gin.Context) {
 		if c.Request.Method == http.MethodPost && c.FullPath() == StockReferencePath && len(stock) == 1 && stock[0].Verifier != nil && stock[0].Resolver != nil {
 			c.Header("Cache-Control", "no-store")
@@ -90,5 +103,5 @@ func New(
 	if len(stock) == 1 && stock[0].Verifier != nil && stock[0].Resolver != nil {
 		r.POST(StockReferencePath, handler.StockReferenceBatch(stock[0].Resolver, log))
 	}
-	return r
+	return r, nil
 }

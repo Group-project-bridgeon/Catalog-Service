@@ -24,7 +24,7 @@ func (f fakeDatabase) Ping(
 func TestHealth(t *testing.T) {
 	log := zerolog.Nop()
 
-	r := New(
+	r := mustNew(t,
 		fakeDatabase{},
 		log,
 		1<<20,
@@ -54,7 +54,7 @@ func TestHealth(t *testing.T) {
 func TestReadyWhenDatabaseAvailable(t *testing.T) {
 	log := zerolog.Nop()
 
-	r := New(
+	r := mustNew(t,
 		fakeDatabase{},
 		log,
 		1<<20,
@@ -84,7 +84,7 @@ func TestReadyWhenDatabaseAvailable(t *testing.T) {
 func TestReadyWhenDatabaseUnavailable(t *testing.T) {
 	log := zerolog.Nop()
 
-	r := New(
+	r := mustNew(t,
 		fakeDatabase{
 			err: errors.New("database unavailable"),
 		},
