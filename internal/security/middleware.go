@@ -1,6 +1,7 @@
 package security
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -24,17 +25,47 @@ func Protect(verifier *Verifier, policy map[string][]string) gin.HandlerFunc {
 			return
 		}
 		headers := c.Request.Header.Values("Authorization")
-		var claims *Claims
-		var err error
-		if len(headers) == 1 {
-			parts := strings.Fields(headers[0])
-			if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
-				claims, err = verifier.Verify(parts[1])
-			}
-		}
-		if claims == nil || err != nil {
+		if len(headers) == 0 {
 			c.Header("WWW-Authenticate", "Bearer")
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid or missing bearer token"})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "authorization header is required"})
+			return
+		}
+		if len(headers) > 1 {
+			c.Header("WWW-Authenticate", "Bearer")
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "authorization header must be in Bearer {token} format"})
+			return
+		}
+		authHeader := strings.TrimSpace(headers[0])
+		if authHeader == "" {
+			c.Header("WWW-Authenticate", "Bearer")
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "authorization header is required"})
+			return
+		}
+		parts := strings.Fields(authHeader)
+		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+			c.Header("WWW-Authenticate", "Bearer")
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "authorization header must be in Bearer {token} format"})
+			return
+		}
+		tokenString := strings.TrimSpace(parts[1])
+		if tokenString == "" {
+			c.Header("WWW-Authenticate", "Bearer")
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "token is missing"})
+			return
+		}
+		if verifier == nil {
+			c.Header("WWW-Authenticate", "Bearer")
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "jwt verifier is not configured"})
+			return
+		}
+		claims, err := verifier.Verify(tokenString)
+		if err != nil {
+			c.Header("WWW-Authenticate", "Bearer")
+			if errors.Is(err, ErrExpiredToken) {
+				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "token has expired"})
+				return
+			}
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid or malformed token"})
 			return
 		}
 		c.Set(identityKey, claims)
