@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	kitsecurity "github.com/Group-project-bridgeon/erp-go-kit/security"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -79,7 +80,10 @@ func TestMachineClaimsAndSeparation(t *testing.T) {
 	if _, err := v.Verify(hs); err == nil {
 		t.Fatal("HS accepted")
 	}
-	human := &Verifier{key: &key.PublicKey, issuer: "erp-auth", audience: "erp-api"}
+	human, err := kitsecurity.NewVerifier(kitsecurity.VerifierConfig{PublicKey: &key.PublicKey, Issuer: "erp-auth", Audience: "erp-api"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := human.Verify(sign(machineFixture())); err == nil {
 		t.Fatal("human verifier accepted machine")
 	}
@@ -134,7 +138,10 @@ func TestMachineIssuerContract(t *testing.T) {
 	if err != nil || len(claims.Permissions) != 1 || claims.Permissions[0] != MachinePermission {
 		t.Fatal("actual issuer contract rejected")
 	}
-	human := &Verifier{key: rsaKey, issuer: "erp-auth", audience: "erp-api"}
+	human, err := kitsecurity.NewVerifier(kitsecurity.VerifierConfig{PublicKey: rsaKey, Issuer: "erp-auth", Audience: "erp-api"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := human.Verify(input.Token); err == nil {
 		t.Fatal("human boundary accepted issued machine token")
 	}

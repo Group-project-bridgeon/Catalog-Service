@@ -69,7 +69,7 @@ func registerBusinessRoutes(r *gin.Engine) {
 func TestEveryBusinessRouteEnforcesMatrix(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	v, sign := routeTokens(t)
-	r := New(fakeDatabase{}, zerolog.Nop(), 1<<20, time.Second, v)
+	r := mustNew(t, fakeDatabase{}, zerolog.Nop(), 1<<20, time.Second, v)
 	// Sentinel runs only after the real router's security middleware. Nil
 	// handlers must never execute; separate tests exercise actual handlers.
 	r.Use(func(c *gin.Context) { c.AbortWithStatus(204) })
@@ -156,7 +156,7 @@ func (f *brandFixture) SetActive(_ context.Context, _ uuid.UUID, active bool) (d
 func TestAuthorizedHandlersAndDeniedWrites(t *testing.T) {
 	v, sign := routeTokens(t)
 	f := &brandFixture{}
-	r := New(fakeDatabase{}, zerolog.Nop(), 1<<20, time.Second, v)
+	r := mustNew(t, fakeDatabase{}, zerolog.Nop(), 1<<20, time.Second, v)
 	RegisterBrandRoutes(r, handler.NewBrandHandler(f, zerolog.Nop()))
 	request := func(method, path, body, token string, expected int) {
 		t.Helper()
@@ -195,4 +195,19 @@ func TestAuthorizedHandlersAndDeniedWrites(t *testing.T) {
 	}
 	request("GET", "/health", "", "", 200)
 	request("GET", "/ready", "", "", 200)
+}
+
+// mustNew builds the router or fails the test. A nil verifier is replaced by a
+// generated test verifier: since erp-go-kit, the router refuses to start
+// without one (previously it answered 401 "jwt verifier is not configured").
+func mustNew(t *testing.T, db DatabaseHealthChecker, log zerolog.Logger, maxBodyBytes int64, slow time.Duration, verifier *security.Verifier, stock ...StockReferenceTransport) *gin.Engine {
+	t.Helper()
+	if verifier == nil {
+		verifier, _ = routeTokens(t)
+	}
+	r, err := New(db, log, maxBodyBytes, slow, verifier, stock...)
+	if err != nil {
+		t.Fatalf("router.New: %v", err)
+	}
+	return r
 }

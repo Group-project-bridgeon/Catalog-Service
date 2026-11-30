@@ -25,7 +25,10 @@ Missing/malformed/invalid credentials return 401 with WWW-Authenticate: Bearer.
 Valid credentials without every required exact permission return 403. Empty
 permission arrays authenticate but cannot access business operations. Wildcards,
 administrator labels, case changes and proxy-supplied identity headers confer
-no implicit access. Verified claims are available through security.Identity(c).
+no implicit access. Verified claims are available through ginauth.Claims(c) or
+security.ClaimsFromContext(ctx) from github.com/Group-project-bridgeon/erp-go-kit,
+which implements this user-token contract (machine tokens stay in
+internal/security/machine.go).
 Unmapped routes are denied, and route-coverage tests detect added or stale routes.
 
 Auth's GetUserGlobalPermissions query includes only GLOBAL grants with NULL

@@ -60,7 +60,16 @@ func TestStockE2ECatalogHost(t *testing.T) {
 	if err != nil {
 		t.Fatal("fixture certificate")
 	}
-	r := router.New(f.pool, zerolog.Nop(), 1<<20, time.Second, nil, router.StockReferenceTransport{Verifier: machine, Resolver: f.s})
+	// The router requires a user-token verifier; this fixture only drives the
+	// machine route, so any valid one from the fixture key is enough.
+	human, err := security.Load(path, "erp-auth", "erp-api")
+	if err != nil {
+		t.Fatal("fixture user verifier")
+	}
+	r, err := router.New(f.pool, zerolog.Nop(), 1<<20, time.Second, human, router.StockReferenceTransport{Verifier: machine, Resolver: f.s})
+	if err != nil {
+		t.Fatal("fixture router")
+	}
 	server := httptest.NewUnstartedServer(r)
 	server.TLS = &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}}
 	server.StartTLS()

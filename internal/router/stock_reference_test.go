@@ -10,7 +10,7 @@ import (
 
 func TestStockReferenceTransportDisabledByDefault(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	r := New(nil, zerolog.Nop(), 1024, time.Second, nil)
+	r := mustNew(t, nil, zerolog.Nop(), 1024, time.Second, nil)
 	registerBusinessRoutes(r)
 	for _, route := range r.Routes() {
 		if strings.Contains(route.Path, "stock-reference") || strings.Contains(route.Path, "pack") || strings.Contains(route.Path, "eligibility") {

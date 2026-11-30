@@ -53,7 +53,7 @@ func TestStockReferenceSecuredTransport(t *testing.T) {
 		t.Fatal(err)
 	}
 	resolver := &transportResolver{}
-	r := New(nil, zerolog.Nop(), 1<<20, time.Second, human, StockReferenceTransport{Verifier: machine, Resolver: resolver})
+	r := mustNew(t, nil, zerolog.Nop(), 1<<20, time.Second, human, StockReferenceTransport{Verifier: machine, Resolver: resolver})
 	registerBusinessRoutes(r) // Gin panics on wildcard conflicts.
 	id := uuid.NewString()
 	now := time.Now().Unix()
